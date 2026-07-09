@@ -1,4 +1,4 @@
-// src/app/auth/login/page.tsx
+// app/auth/login/page.tsx
 'use client';
 
 import React, { useState } from 'react';
@@ -7,6 +7,16 @@ import { useRouter } from 'next/navigation';
 import { Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 
+interface LoginResponse {
+  accessToken: string;
+  user: {
+    id: string;
+    email: string;
+    role: string;
+    isProfileCompleted: boolean;
+  };
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -14,35 +24,30 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
     try {
-      const data = await apiRequest<{
-        accessToken: string;
-        user: { isProfileCompleted: boolean };
-      }>('/auth/login', {
+      const data = await apiRequest<LoginResponse>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
 
-      // Simpan token ke LocalStorage (Untuk MVP Client-side)
+      // Simpan Token JWT ke LocalStorage
       localStorage.setItem('fhc_access_token', data.accessToken);
 
-      // Routing cerdas berdasarkan status Profile Completion
+      // Navigasi cerdas berdasarkan status kelengkapan profil
       if (!data.user.isProfileCompleted) {
         router.push('/profile/complete');
       } else {
         router.push('/dashboard');
       }
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Email atau password salah.");
-      }
+      setError(err instanceof Error ? err.message : 'Kredensial email atau password salah.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -52,8 +57,9 @@ export default function LoginPage() {
       <p className="text-xs text-gray-400 mb-6">Masuk untuk melihat progres aktivitas Anda</p>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-xs">
-          {error}
+        <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-xs flex items-center space-x-2">
+          <span>⚠️</span>
+          <span>{error}</span>
         </div>
       )}
 
@@ -96,7 +102,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full mt-2 py-3 bg-[#FF5722] hover:bg-[#e04815] text-white font-bold rounded-xl flex items-center justify-center space-x-2 transition-all shadow-lg shadow-[#FF5722]/10 disabled:opacity-50"
+          className="w-full mt-2 py-3 bg-[#FF5722] hover:bg-[#e04815] text-white font-bold rounded-xl flex items-center justify-center space-x-2 transition-all shadow-lg shadow-[#FF5722]/10 disabled:opacity-50 cursor-pointer"
         >
           {loading ? (
             <Loader2 className="w-5 h-5 animate-spin" />
